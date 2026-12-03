@@ -163,7 +163,7 @@ fun MainScreen(tick: Int) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (running) "Оверлей включён" else "Оверлей выключен", style = MaterialTheme.typography.titleMedium)
                     if (!hasPerm) Text("Нужно разрешение «Поверх других приложений».")
-                    Button(Modifier.fillMaxWidth(), onClick = {
+                    Button(onClick = {
                         when {
                             running -> {
                                 ctx.startService(OverlayService.intent(ctx, OverlayService.ACTION_STOP)); running = false
@@ -175,7 +175,7 @@ fun MainScreen(tick: Int) {
                                 running = true
                             }
                         }
-                    }) {
+                    }, modifier = Modifier.fillMaxWidth()) {
                         Text(when { running -> "Остановить оверлей"; !hasPerm -> "Выдать разрешение"; else -> "Запустить оверлей" })
                     }
                     Text("Демо (пока без захвата экрана):", style = MaterialTheme.typography.labelLarge)
