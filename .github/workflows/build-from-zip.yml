@@ -1,0 +1,57 @@
+name: Build APK from zip
+
+# Собирает APK из zip-архива с проектом, лежащего в корне репозитория.
+# Запускается сам, когда меняется olenemer.zip, или вручную (Actions → Run workflow).
+on:
+  workflow_dispatch:
+    inputs:
+      zip:
+        description: 'Имя zip-файла с проектом'
+        required: true
+        default: 'olenemer.zip'
+  push:
+    paths:
+      - 'olenemer.zip'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковать проект
+        run: |
+          ZIP="${{ github.event.inputs.zip || 'olenemer.zip' }}"
+          echo "Собираю из: $ZIP"
+          rm -rf _proj && mkdir _proj
+          unzip -q "$ZIP" -d _proj
+          # проект может лежать внутри одной вложенной папки
+          SETTINGS=$(find _proj -name settings.gradle.kts -print -quit)
+          if [ -z "$SETTINGS" ]; then echo "В архиве нет settings.gradle.kts"; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Показать версию (проверка, что собирается свежий код)
+        run: |
+          grep -n "versionName\|versionCode" "$PROJECT_DIR/app/build.gradle.kts"
+          grep -n "mlkit" "$PROJECT_DIR/app/build.gradle.kts" || echo "ML Kit в проекте не найден"
+          ls "$PROJECT_DIR/app/src/main/java/app/olenemer" || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: olenemer-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
